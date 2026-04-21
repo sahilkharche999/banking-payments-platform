@@ -1,0 +1,25 @@
+# Maven
+target/
+*.jar
+*.class
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# IDE
+.idea/
+*.iml
+
+# Terraform
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.backup
+infra/terraform/*.tfvars
+infra/terraform/lambda/
+
+# Claude Code
+.claude/
+
+# OS
+.DS_Store

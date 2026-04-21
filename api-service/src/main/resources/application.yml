@@ -1,0 +1,92 @@
+spring:
+  application:
+    name: payments-api
+
+  r2dbc:
+    url: r2dbc:postgresql://localhost:5431/payments_ledger
+    username: pay_user
+    password: pay_pass
+    pool:
+      initial-size: 5
+      max-size: 20
+
+  flyway:
+    enabled: false  # manually configured in FlywayConfig.java (R2DBC apps need explicit JDBC setup for Flyway)
+    url: jdbc:postgresql://localhost:5431/payments_ledger
+    user: pay_user
+    password: pay_pass
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 2000ms
+
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      properties:
+        spring.json.add.type.headers: false
+    consumer:
+      group-id: payments-api
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      auto-offset-reset: earliest
+      properties:
+        spring.json.trusted.packages: "com.payments.*"
+        spring.json.value.default.type: "com.payments.transfer.saga.TransferEvent"
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,info,metrics,circuitbreakers
+  endpoint:
+    health:
+      show-details: always
+  tracing:
+    sampling:
+      probability: 1.0
+  otlp:
+    tracing:
+      endpoint: http://localhost:4318/v1/traces
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      payment-rail:
+        register-health-indicator: true
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        permitted-number-of-calls-in-half-open-state: 3
+        wait-duration-in-open-state: 30s
+        failure-rate-threshold: 50
+        slow-call-duration-threshold: 3s
+        slow-call-rate-threshold: 80
+
+rate-limit:
+  max-tokens: 100
+  window-seconds: 60
+
+jwt:
+  secret: "payments-platform-secret-key-must-be-at-least-256-bits-long-for-hs256"
+  expiry-hours: 24
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%X{traceId}/%X{spanId}] %-5level %logger{36} - %msg%n"
+  level:
+    com.payments: DEBUG
+    org.springframework.r2dbc: INFO
